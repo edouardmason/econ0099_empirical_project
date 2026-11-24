@@ -39,11 +39,12 @@ def compute_daily_changes(df):
 
 # Step 1 - bullet point 4
 
+def remaining_maturity(redemption_dates, as_of_dates):
+    calendar_days = (redemption_dates - as_of_dates).dt.days
+    return calendar_days/365.25
+
 def compute_maturity(df):
-
-    calendar_days = (df["redemption_date"] - df["date"])/pd.Timedelta(days=1)
-    df["maturity"] = calendar_days/365.25
-
+    df["maturity"] = remaining_maturity(df["redemption_date"], df["date"])
     return df
 
 
@@ -77,6 +78,10 @@ if __name__== "__main__":
     assert date_to_day[pd.Timestamp('2016-08-05')]==16
     assert date_to_day[pd.Timestamp('2016-08-08')]==17
     assert date_to_day[pd.Timestamp('2016-08-30')]==32
+    assert date_to_day[32]==pd.Timestamp('2016-08-30')
+    assert date_to_day[16]==pd.Timestamp('2016-08-05')
+    assert date_to_day[31]==pd.Timestamp('2016-08-26')
+    
 
     prices = prepare_data(prices, date_to_day)
     prices = compute_daily_changes(prices)
@@ -87,16 +92,23 @@ if __name__== "__main__":
     assert (delta_july_15.isna().all())
     
     median_abs_change = prices['delta_y_bp'].abs().median()
-    assert (round(median_abs_change,1))
+    assert 0.5 < median_abs_change < 10
+
+
+    test_redemption = pd.Series([pd.Timestamp("2019-09-07")])
+    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-07")]).iloc[0]<3))
+    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-06")]).iloc[0]>3))
 
     prices = compute_maturity(prices)
-    prices = add_sector_maturity(prices)
-
+    assert(prices["maturity"].isna().sum()==0)
+    
     assert classify_maturity(2.999) == 'ineligible'
     assert classify_maturity(3) == '3-7'
     assert classify_maturity(7) == '7-15'
     assert classify_maturity(15) == '7-15'
     assert classify_maturity(15.001) == '15+'
+
+    prices = add_sector_maturity(prices)
 
     assert prices.shape == (4987,12)
 
