@@ -65,6 +65,7 @@ def add_sector_maturity(df):
     return df
 
 
+# Calling the function + different checks on the columns 
 
 if __name__== "__main__":
     prices = pd.read_csv('data/gilt_prices_daily.csv', parse_dates=['date', 'redemption_date'])
