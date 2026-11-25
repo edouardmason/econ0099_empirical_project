@@ -1,19 +1,18 @@
 import pandas as pd
 from pathlib import Path
+from common.business_days import (build_calendar)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PRICES_PATH = PROJECT_ROOT/"data"/"gilt_prices_daily.csv"
+OPERATIONS_PATH = PROJECT_ROOT/"data"/"purchase_operations.csv"
 
-from common.business_days import ( 
-    build_calendar, compute_daily_changes, prepare_data, remaining_maturity, classify_maturity,
-)
+
+
+prices = pd.read_csv(PRICES_PATH, parse_dates=['date', 'redemption_date'])
+date_to_day, day_to_date = build_calendar(prices)
+raw_operations_data = pd.read_csv(OPERATIONS_PATH, parse_dates=["operation_date", "prev_business_date"])
 
 #5.1
-
-prices = pd.read_csv('data/gilt_prices_daily.csv', parse_dates=['date', 'redemption_date'])
-date_to_day, day_to_date = build_calendar(prices)
-
-
-raw_operations_data = pd.read_csv("data/purchase_operations.csv", parse_dates=["operation_date"])
 num_unique_ops = pd.DataFrame({"operation_date": sorted(raw_operations_data["operation_date"].unique())})
 
 assert len(num_unique_ops) ==54
@@ -31,6 +30,15 @@ aug_8_row = num_unique_ops.loc[num_unique_ops["operation_date"] == pd.Timestamp(
 
 assert aug_8_row["t0"]==17
 assert aug_8_row["prev_date"]==pd.Timestamp('2016-08-05')
+
+course_prev_dates = raw_operations_data[["operation_date", "prev_business_date"]].drop_duplicates()
+assert len(course_prev_dates)==54
+
+calendar_cross_check = pd.merge(num_unique_ops, course_prev_dates, on="operation_date", how="inner")
+assert len(calendar_cross_check) == 54
+
+assert(calendar_cross_check["prev_date"] == calendar_cross_check["prev_business_date"]).all()
+
 
 print('Step 5.1 checks have been passed')
 
