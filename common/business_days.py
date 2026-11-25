@@ -78,9 +78,9 @@ if __name__== "__main__":
     assert date_to_day[pd.Timestamp('2016-08-05')]==16
     assert date_to_day[pd.Timestamp('2016-08-08')]==17
     assert date_to_day[pd.Timestamp('2016-08-30')]==32
-    assert date_to_day[32]==pd.Timestamp('2016-08-30')
-    assert date_to_day[16]==pd.Timestamp('2016-08-05')
-    assert date_to_day[31]==pd.Timestamp('2016-08-26')
+    assert day_to_date[32]==pd.Timestamp('2016-08-30')
+    assert day_to_date[16]==pd.Timestamp('2016-08-05')
+    assert day_to_date[31]==pd.Timestamp('2016-08-26')
     
 
     prices = prepare_data(prices, date_to_day)
@@ -96,8 +96,8 @@ if __name__== "__main__":
 
 
     test_redemption = pd.Series([pd.Timestamp("2019-09-07")])
-    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-07")]).iloc[0]<3))
-    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-06")]).iloc[0]>3))
+    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-07")])).iloc[0]<3)
+    assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-06")])).iloc[0]>3)
 
     prices = compute_maturity(prices)
     assert(prices["maturity"].isna().sum()==0)
