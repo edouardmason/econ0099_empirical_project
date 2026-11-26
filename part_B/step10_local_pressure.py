@@ -40,13 +40,7 @@ if __name__ == "__main__":
     purchases = load_and_prepare_purchases()
 
     cols_explanatory_var = ["relative_purchase", "duration_value", "issue_size_illiquidity"]
-    print("i")
-    print("i")
-    print("i")
-    print("i")
-    print("i")
-    print("i")
-    print("i")
-    print("---------------------")
-    print("Summary Statistics:")
+    
+    print("\n\n----------------------------------------------------------------")
+    print("Summary Statistics:\n")
     print(purchases[cols_explanatory_var].describe())
