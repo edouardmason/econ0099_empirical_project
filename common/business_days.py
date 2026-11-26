@@ -1,4 +1,7 @@
 import pandas as pd
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Step 1 - bullet point 1 & 2
 def build_calendar(prices): 
@@ -65,12 +68,28 @@ def add_sector_maturity(df):
     df['sector'] = df['maturity'].apply(classify_maturity)
     return df
 
+def build_step1_prices(price_path: Path = PROJECT_ROOT/"data"/"gilt_prices_daily.csv"):
+
+    df = pd.read_csv(price_path, parse_dates=["date", "redemption_date"])
+    date_to_day, day_to_date = build_calendar(df)
+    df = prepare_data(df, date_to_day)
+    df = compute_daily_changes(df)
+    df = compute_maturity(df)
+    df = add_sector_maturity(df)
+    
+    cols = ["date", "t", "isin", "gilt_name", "redemption_date", "clean_price", "yield_percent", "modified_duration", 
+    "y_bp", "delta_y_bp", "maturity", "sector"]
+
+    prices = df[cols].copy()
+
+    return prices, date_to_day, day_to_date
+
 
 # Calling the function + different checks on the columns 
 
 if __name__== "__main__":
-    prices = pd.read_csv('data/gilt_prices_daily.csv', parse_dates=['date', 'redemption_date'])
-    date_to_day, day_to_date = build_calendar(prices)
+
+    prices, date_to_day, day_to_date = build_step1_prices(PROJECT_ROOT/"data"/"gilt_prices_daily.csv")
 
     assert len(date_to_day)==118
     assert date_to_day[pd.Timestamp('2016-07-15')]==1
@@ -81,13 +100,8 @@ if __name__== "__main__":
     assert day_to_date[32]==pd.Timestamp('2016-08-30')
     assert day_to_date[16]==pd.Timestamp('2016-08-05')
     assert day_to_date[31]==pd.Timestamp('2016-08-26')
-    
-
-    prices = prepare_data(prices, date_to_day)
-    prices = compute_daily_changes(prices)
 
     assert prices['delta_y_bp'].isna().sum()==44
-
     delta_july_15 = prices.loc[prices["date"]==pd.Timestamp("2016-07-15"), 'delta_y_bp']
     assert (delta_july_15.isna().all())
     
@@ -98,8 +112,6 @@ if __name__== "__main__":
     test_redemption = pd.Series([pd.Timestamp("2019-09-07")])
     assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-07")])).iloc[0]<3)
     assert(remaining_maturity(test_redemption, pd.Series([pd.Timestamp("2016-09-06")])).iloc[0]>3)
-
-    prices = compute_maturity(prices)
     assert(prices["maturity"].isna().sum()==0)
     
     assert classify_maturity(2.999) == 'ineligible'
@@ -108,14 +120,10 @@ if __name__== "__main__":
     assert classify_maturity(15) == '7-15'
     assert classify_maturity(15.001) == '15+'
 
-    prices = add_sector_maturity(prices)
-
     assert prices.shape == (4987,12)
 
-    cols = ["isin", "gilt_name", "date", "t", "redemption_date", "maturity", "sector", "yield_percent", "y_bp", "delta_y_bp", 
-    "clean_price", "modified_duration"]
-
-    prices = prices[cols]
-    prices.to_csv("output/step1_prices.csv", index=False)
+    output_dir = PROJECT_ROOT/"output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    prices.to_csv(output_dir/"step1_prices.csv", index=False)
 
     print("All checks passed")
