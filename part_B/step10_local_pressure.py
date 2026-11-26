@@ -36,10 +36,62 @@ def load_and_prepare_purchases(operations_path: Path = OPERATIONS_PATH):
 
     return purchases
 
+
+def compute_volatility(prices, date_to_day, operation_dates): 
+    daily_move = prices.groupby("t")["delta_y_bp"].median()
+
+    operations = (pd.DataFrame({"operation_date": pd.Series(operation_dates).drop_duplicates()}).sort_values("operation_date").reset_index(drop=True))
+
+    operations["t0"] = operations["operation_date"].map(date_to_day)
+
+    n_days = []
+    volatilities = []
+
+    for t0 in operations["t0"]:
+
+        past_moves = daily_move.loc[(t0-20):(t0-1)].dropna()
+
+        count= len(past_moves)
+        std_dev = past_moves.std() if count >= 10 else np.nan
+
+        n_days.append(count)
+        volatilities.append(std_dev)
+
+    operations["n_days"] = n_days
+    operations["volatility"] = volatilities
+
+    #Checks
+    # Temporary diagnostic print
+    bad_ops = operations[
+        (operations["operation_date"] != pd.Timestamp("2016-08-08"))
+        & (operations["n_days"] != 20)
+    ]
+    print("Operations with n_days != 20:")
+    print(bad_ops[["operation_date", "t0", "n_days"]])
+
+    assert len(operations) ==54
+    assert (operations["n_days"]>=10).all()
+
+    assert operations.loc[operations["operation_date"]== "2016-08-08", "n_days"].item()==15
+    assert not operations["volatility"].isna().any()
+    assert (operations["volatility"]>0).all()
+
+    return operations
+
+
+
+
 if __name__ == "__main__": 
+
+    prices, date_to_day, day_to_date = build_step1_prices()
+
     purchases = load_and_prepare_purchases()
 
-    cols_explanatory_var = ["relative_purchase", "duration_value", "issue_size_illiquidity"]
+    volatility_df = compute_volatility(prices, date_to_day, purchases["operation_date"])
+    purchases = purchases.merge(volatility_df[["operation_date", "volatility"]], on="operation_date", how="left")
+
+
+    cols_explanatory_var = ["relative_purchase", "issue_size_illiquidity", "volatility"]
     
     print("\n\n----------------------------------------------------------------")
     print("Summary Statistics:\n")
