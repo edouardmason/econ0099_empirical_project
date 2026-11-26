@@ -4,7 +4,7 @@ import pandas as pd
 from pathlib import Path
 
 from common.business_days import build_step1_prices
-from part_B.operations import OPERATIONS_PATH, PROJECT_ROOT 
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OPERATIONS_PATH = PROJECT_ROOT / "data"/"purchase_operations.csv"
@@ -22,8 +22,6 @@ def load_and_prepare_purchases(operations_path: Path = OPERATIONS_PATH):
     purchases["duration_value"] = (purchases["total_allocation_proceeds_mn"]*purchases["mod_duration_prev"]*0.0001)
     purchases["issue_size_illiquidity"] = -np.log(purchases["amount_outstanding_mn"])
 
-    target_cols = ["relative_purchase", "duration_value", "issue_size_illiquity"]
-
     assert ((purchases['relative_purchase']>0) & (purchases["relative_purchase"]<1)).all()
 
     example_mask = (purchases["isin"] == "GB00B4YRFP41") & (purchases["operation_date"] ==pd.Timestamp("2016-08-08"))
@@ -34,7 +32,7 @@ def load_and_prepare_purchases(operations_path: Path = OPERATIONS_PATH):
 
     assert (round(example_row["relative_purchase"], 4)==0.0183)
     assert (round(example_row["duration_value"], 4)==0.1726)
-    (round(example_row["issue_size_illiquidity"], 4)==-10.2661)
+    assert (round(example_row["issue_size_illiquidity"], 4)==-10.2660)
 
     return purchases
 
