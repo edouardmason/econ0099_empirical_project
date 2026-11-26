@@ -2,7 +2,7 @@
 import numpy as np 
 import pandas as pd
 from pathlib import Path
-
+import statsmodels.formula.api as smf
 from common.business_days import build_step1_prices
 
 
@@ -79,7 +79,72 @@ def compute_volatility(prices, date_to_day, operation_dates):
     return operations
 
 
+def build_regression_dataset(purchases, volatility_df): 
+    df = purchases.merge(volatility_df[["operation_date", "volatility"]], on="operation_date", how="left")
 
+    assert len(df) == 361
+
+    panel_path = PROJECT_ROOT/"output"/"step7_event_panel.csv"
+    panel = pd.read_csv(panel_path, parse_dates=["operation_date", "date_h"])
+    
+    AY_0 = panel.loc[panel["h"]==0, ["operation_date", "isin", "AY"]].rename(columns={"AY":"AY_0"})
+
+    df = df.merge(AY_0, on=["operation_date", "isin"], how="left")
+    assert len(df) == 361
+
+
+    AY_4 = panel.loc[panel["h"]==4, ["operation_date", "isin", "AY"]].rename(columns={"AY":"AY_4", "contaminated": "contaminated_4"})
+
+    df = df.merge(AY_4, on=["operation_date", "isin"], how="left")
+    assert len(df) == 361
+
+    df["month"] = df["operation_date"].dt.month
+    assert set(df['month'].unique()) == {8,9,10,11,12}
+
+    n_before = len(df)
+    reg_df = df.dropna(subset=["AY_0"]).copy().reset_index(drop=True)
+    n_dropped = n_before - len(reg_df)
+
+    assert len(reg_df) == 345
+    assert reg_df["operation_date"].nunique() == 53
+    assert n_dropped == 16
+    
+    return reg_df
+
+
+def create_regression_dummies(df):
+
+    df = df.copy()
+    sector_dummies = pd.get_dummies(df["sector"], prefix="sector", dtype=int)
+    df["sector_7_15"] = sector_dummies["sector_7-15"]
+    df["sector_15_plus"] = sector_dummies["sector_15+"]
+
+    month_dummies = pd.get_dummies(df["month"], prefix="month", dtype=int)
+    df["month_9"] = month_dummies["month_9"]
+    df["month_10"] = month_dummies["month_10"]
+    df["month_11"] = month_dummies["month_11"]
+    df["month_12"] = month_dummies["month_12"]
+
+    return df 
+
+def standardise_explanatory_variables(df): 
+
+    df = df.copy()
+
+    vars_to_standardise = {"relative_purchase": "z_rp", "issue_size_illiquidity": "z_isl", "volatility": "z_vol"}
+
+    for raw_col, z_col in vars_to_standardise.items():
+        mean_val = df[raw_col].mean()
+        std_val = df[raw_col].std(ddof=1)
+        df[z_col] = (df[raw_col] - mean_val)/std_val
+
+        assert abs(df[z_col].mean() < 1e-12)
+        assert abs(df[z_col].std(ddof=1)-1.0) < 1e-12
+
+        df["isl_rp"] = df["z_rp"] * df["z_isl"]
+        df["vol_rp"] = df["z_rp"] * df["z_vol"]
+
+        return df
 
 if __name__ == "__main__": 
 
@@ -96,3 +161,10 @@ if __name__ == "__main__":
     print("\n\n----------------------------------------------------------------")
     print("Summary Statistics:\n")
     print(purchases[cols_explanatory_var].describe())
+    
+    reg_df  = build_regression_dataset(purchases, volatility_df)
+    print("Regression dataset checks passed.")
+
+    reg_df = standardise_explanatory_variables(reg_df)
+    assert len(reg_df) == 345
+    print("Variables have been standardised")
