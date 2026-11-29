@@ -1,9 +1,13 @@
 import pandas as pd
+import numpy as np
 from pathlib import Path 
 from common.business_days import build_step1_prices
+import statsmodels.formula.api as smf
+import matplotlib.pyplot as plt 
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
+OUTPUT_PATH = PROJECT_ROOT/"output"
 
 def compute_duration_removed(purchases): 
     df = purchases.copy()
@@ -143,3 +147,67 @@ if __name__=="__main__":
     step11_table.to_csv(output_path, index=False)
     print (f"\n Saved Step 11 table to {output_path}" )
 
+
+    ops_54 = step11_table[["operation_date", "active_sector", "duration_removed"]].drop_duplicates()
+    sector_means = ops_54.groupby("active_sector")["duration_removed"].agg(n_ops="count", mean_dur="mean").reset_index()
+
+    sector_order = {"3-7":1, "7-15":2, "15+":3}
+    sector_means["sort_key"] = sector_means["active_sector"].map(sector_order)
+    sector_means=sector_means.sort_values("sort_key").drop(columns=["sort_key"]).reset_index(drop=True)
+
+    print("\n--- Mean Duration Removed by Active Sector ---")
+    print(sector_means)
+    assert (sector_means["n_ops"]==18).all()
+    assert np.allclose(sector_means["mean_dur"], [0.509, 0.986, 2.122], atol=1e-3)
+    sector_means.to_csv(OUTPUT_PATH/"step11_sector_duration_means.csv", index=False)
+
+
+    op_df = step11_table.pivot(index="operation_date", columns="h", values="sr_bp").rename(columns={0:"SR_0", 5:"SR_5", 10:"SR_10"}).reset_index()
+
+    ops_meta = ops_54[["operation_date", "active_sector", "duration_removed"]].drop_duplicates()
+    op_df = op_df.merge(ops_meta, on="operation_date", how="left")
+
+    op_df["sector_7_15"] = (op_df["active_sector"] == "7-15").astype(int)
+    op_df["sector_15_plus"] = (op_df["active_sector"] == "15+").astype(int)
+    op_df["month"] = op_df["operation_date"].dt.month
+
+    for m in [9,10,11,12]: 
+        op_df[f"month_{m}"] = (op_df["month"]==m).astype(int)
+
+
+    op_df["z_duration_removed"] = (op_df["duration_removed"] - op_df["duration_removed"].mean())/op_df["duration_removed"].std(ddof=1)
+
+    fe_terms = "sector_7_15 + sector_15_plus + month_9 + month_10 + month_11 + month_12"
+    reg_tables = []
+    h_targets = {0:(-0.754,0.781), 5:(-1.196, 2.987), 10:(-0.654, 3.558)}
+
+    for h_val in [0,5,10]:
+        res = smf.ols(f"SR_{h_val} ~z_duration_removed + {fe_terms}", data=op_df).fit(cov_type="HC1", use_t=True)
+        gamma, se_gamma = res.params["z_duration_removed"], res.bse["z_duration_removed"]
+        assert abs (gamma - h_targets[h_val][0]) < 1e-2 and abs (se_gamma - h_targets[h_val][1]) <1e-2
+
+
+        tbl = pd.DataFrame({"coef": res.params, "se": res.bse, "t": res.tvalues, "p": res.pvalues})
+        tbl[["ci_low", "ci_high"]] = res.conf_int()
+        tbl["spec"], tbl['n_obs'], tbl["r2"] = f"h_{h_val}", int(res.nobs), res.rsquared
+        reg_tables.append(tbl)
+
+    step11_regressions = pd.concat(reg_tables, ignore_index=True)
+    step11_regressions.to_csv(OUTPUT_PATH/"step11_regressions.csv", index=False)
+
+
+    fif, ax = plt.subplots(figsize=(7,5), dpi=300)
+    x, y0,y5 = op_df["duration_removed"], op_df["SR_0"], op_df["SR_5"]
+    ax.scatter(x, y0, label="h=0", alpha=0.7)
+    ax.scatter(x, y5, label="h=5", alpha=0.7)
+
+    x_grid = np.linspace(x.min(), x.max(), 100)
+    ax.plot(x_grid, np.poly1d(np.polyfit(x,y0,1))(x_grid), "--", label="Fit h=0")
+    ax.plot(x_grid, np.poly1d(np.polyfit(x,y5,1))(x_grid), "--", label="Fit h=5")
+
+    ax.set_xlabel("£ million per basis point")
+    ax.set_ylabel("basis points")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(OUTPUT_PATH/"figure5_sr_vs_duration_removed.png")
+    plt.close()
