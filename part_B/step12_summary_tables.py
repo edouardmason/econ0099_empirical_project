@@ -9,7 +9,7 @@ PURCHASES_PATH = PROJECT_ROOT/"data"/"purchase_operations.csv"
 MATCHES_PATH = PROJECT_ROOT /"output"/"step6_matches.csv"
 PANEL_PATH = PROJECT_ROOT / "output"/"step7_event_panel.csv"
 
-TABLES_DIR  = PROJECT_ROOT / "output"/"tables"
+TABLES_DIR  = PROJECT_ROOT / "output"
 
 def generate_summary_statistics(reg_data_path):
 
@@ -19,7 +19,7 @@ def generate_summary_statistics(reg_data_path):
 
     col_mapping = {
         "total_allocation_nominal_mn": "Nominal allocation (£m)",
-        "total_allocation_proceeds_m": "Allocation proceeds (£m)",
+        "total_allocation_proceeds_mn": "Allocation proceeds (£m)",
         "amount_outstanding_mn": "Amount outstanding (£m)",
         "relative_purchase": "Relative purchase size",
         "mod_duration_prev": "Modified duration",
@@ -38,7 +38,7 @@ def generate_summary_statistics(reg_data_path):
 
     stats = stats.rename(index=col_mapping)
     stats = stats[["count", "mean", "std","min", "25%", "50%", "75%", "max"]]
-    stats = stats.rename(coummns={"count": "N", "50%": "median"})
+    stats = stats.rename(columns={"count": "N", "50%": "median"})
 
 
     return stats
@@ -65,7 +65,7 @@ def generate_sample_construction(purchases_path:Path, matches_path:Path, panel_p
     df = df.merge(panel_h4, on=["operation_date", "isin"], how="left")
     assert len(df) ==361
 
-    conditions = [df["match_tyme"]=="unmacthed",
+    conditions = [df["match_type"]=="unmatched",
                 df["AY0"].isna(),
                 df["contaminated4"]==1]
 
@@ -96,9 +96,9 @@ def generate_sample_construction(purchases_path:Path, matches_path:Path, panel_p
     assert n3 == 324
     total_removed = r1_removed + r2_removed + r3_removed
     assert total_removed == 37
-    assert r1_removed==16 and r2_removed ==21
+    assert r1_removed==16 and r2_removed ==0 and r3_removed==21
 
-    excluded_df = df.loc[df["exclusion_reason"].notana(),
+    excluded_df = df.loc[df["exclusion_reason"].notna(),
     ["operation_date", "isin", "bond", "exclusion_reason"],].copy()
 
     assert len(excluded_df)==37
@@ -132,6 +132,6 @@ print(construction_table.to_string(index=False))
 print(f"\nSaved sample construction to {construction_path}")
 
 print("\nExcluded Observations Breakdown:")
-print(exclusions_table["exclusion_reason"].value_counts.to_string())
+print(exclusions_table["exclusion_reason"].value_counts().to_string())
 print(f"\nSaved 37 excluded rows to {exclusions_path}")
 print("\nStep 12 complete")
