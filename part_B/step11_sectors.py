@@ -189,7 +189,8 @@ if __name__=="__main__":
 
         tbl = pd.DataFrame({"coef": res.params, "se": res.bse, "t": res.tvalues, "p": res.pvalues})
         tbl[["ci_low", "ci_high"]] = res.conf_int()
-        tbl["spec"], tbl['n_obs'], tbl["r2"] = f"h_{h_val}", int(res.nobs), res.rsquared
+        tbl = tbl.reset_index().rename(columns={"index": "term"})
+        tbl["h"], tbl['n_obs'], tbl["r2"] = h_val, int(res.nobs), res.rsquared
         reg_tables.append(tbl)
 
     step11_regressions = pd.concat(reg_tables, ignore_index=True)
@@ -201,12 +202,16 @@ if __name__=="__main__":
     ax.scatter(x, y0, label="h=0", alpha=0.7)
     ax.scatter(x, y5, label="h=5", alpha=0.7)
 
+    fit0 = np.polyfit(x, y0, 1)
+    fit5 = np.polyfit(x, y5, 1)
     x_grid = np.linspace(x.min(), x.max(), 100)
-    ax.plot(x_grid, np.poly1d(np.polyfit(x,y0,1))(x_grid), "--", label="Fit h=0")
-    ax.plot(x_grid, np.poly1d(np.polyfit(x,y5,1))(x_grid), "--", label="Fit h=5")
+
+    ax.plot(x_grid, np.poly1d(fit0)(x_grid), "--", label=f"Fit h=0 (slope: {fit0[0]:.3f})")
+    ax.plot(x_grid, np.poly1d(fit5)(x_grid), "--", label="Fit h=5 (slope: +{fit0[0]:.3f})")
 
     ax.set_xlabel("£ million per basis point")
     ax.set_ylabel("basis points")
+    ax.set_title("Figure 5: SR on DurationRemoved\n(h=0 slope -0.069 bp per £m/bp; h=5 slope +0.729)", fontsize=10)
     ax.legend()
     plt.tight_layout()
     plt.savefig(OUTPUT_PATH/"figure5_sr_vs_duration_removed.png")
