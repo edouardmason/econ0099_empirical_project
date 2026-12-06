@@ -88,8 +88,23 @@ for g in groups:
     normal_sd.append(sd)
     normal_days.append(move/sd)
 
+#additional row: same 3 nb, but pooled over all gilts 
+pooled_daily = prices.groupby("t")["delta_y_bp"].mean()
+pooled_daily = pooled_daily.reset_index()
+pooled_on_announcement = pooled_daily[pooled_daily["t"]==t_announcement]
+pooled_move = pooled_on_announcement["delta_y_bp"].iloc[0]
+pooled_before = pooled_daily[pooled_daily["t"]>=2]
+pooled_before = pooled_before[pooled_before["t"]<=t_previous]
+assert len(pooled_before)==13
+pooled_sd = pooled_before["delta_y_bp"].std()
+announcement_move.append(pooled_move)
+normal_sd.append(pooled_sd)
+normal_days.append(pooled_move/pooled_sd)
+
+table_groups = ["ineligible", "3-7", "7-15", "15+", "pooled (all gilts)"]
+
 step2_table = pd.DataFrame({
-    "group": groups,
+    "group": table_groups,
     "change_4aug_bp": announcement_move,
     "normal_sd_bp": normal_sd,
     "normal_days_of_movement": normal_days
@@ -101,6 +116,52 @@ print("Step 2 table: announcement-day move by group")
 print(step2_table)
 
 step2_table.to_csv(PROJECT_ROOT / "output" /"step2_announcement_table.csv", index=False)
+
+# the first and last gilt of each maturity section on the announcement day 
+before_announcement = prices[prices["t"]<t_announcement]
+gilt_sd = before_announcement.groupby("isin")["delta_y_bp"].std()
+
+section_edges = prices[prices["t"]==t_announcement]
+section_edges = section_edges.sort_values(by="maturity")
+section_edges["pre_announcement_sd_bp"] = section_edges["isin"].map(gilt_sd)
+section_edges["pre_announcement_days_of_movement"] = section_edges["delta_y_bp"] / section_edges["pre_announcement_sd_bp"]
+
+edge_section = []
+edge_position = []
+edge_gilt = []
+edge_maturity = []
+edge_move = []
+edge_sd = []
+edge_ratio = []
+section_label = ["0-3", "3-7", "7-15", "15+"]
+position_label = ["start", "end"]
+
+for i in range(len(groups)):
+    one_section = section_edges[section_edges["sector"]==groups[i]]
+    edge_row = [one_section.iloc[0], one_section.iloc[-1]]
+    for j in range(2):
+        edge_section.append(section_label[i])
+        edge_position.append(position_label[j])
+        edge_gilt.append(edge_row[j]["gilt_name"])
+        edge_maturity.append(edge_row[j]["maturity"])
+        edge_move.append(edge_row[j]["delta_y_bp"])
+        edge_sd.append(edge_row[j]["pre_announcement_sd_bp"])
+        edge_ratio.append(edge_row[j]["pre_announcement_days_of_movement"])
+
+edges_table = pd.DataFrame({
+    "section": edge_section, 
+    "position": edge_position,
+    "gilt": edge_gilt,
+    "maturity": edge_maturity,
+    "change_4aug_bp": edge_move,
+    "pre_announcement_sd_bp": edge_sd,
+    "pre_announcement_days_of_movement": edge_ratio
+})
+
+print("Step 2 extra: the first and last gilt of each maturity section")
+print(edges_table)
+
+edges_table.to_csv(PROJECT_ROOT / "output" / "step2_section_boundaries.csv", index=False)
 
 # STEP 3
 
@@ -167,13 +228,16 @@ print("(step 3.4) Other windows at least as negative:", len(w_as_negative))
 print("(step 3.4) Out of other windows:", len(window_other))
 
 step3_table = pd.DataFrame({
-    "window":["one day(August 4th)", "two days (August 4th and 5th)"],
-    "gap_bp": [g_announcement, w_announcement],
-    "average_other_days_bp": [g_mean,w_mean],
-    "sd_other_days_bp": [g_sd, w_sd],
-    "z": [z_one_day, z_two_day],
-    "other_days_as_negative": [len(as_negative), len(w_as_negative)],
-    "other_days_counted": [len(gap_other), len(window_other)]
+    "Gap, eligible less ineligible": ["Gap on the announcement (bp)",
+                                      "Average gap on other days (bp)",
+                                      "SD of the gap on other days (bp)",
+                                      "Standardised value z",
+                                      "Other days at least as negative",
+                                      "Other days counted"],
+    "One day (August 4th)": [g_announcement, g_mean, g_sd, z_one_day,
+                             len(as_negative), len(gap_other)],
+    "Two days (August 4th and 5th)": [w_announcement, w_mean, w_sd, z_two_day,
+                                      len(w_as_negative), len(window_other)]
 })
 
 print("(step 3.4) Step 3 table the gap (eligible less ineligible) against normal days")
@@ -213,6 +277,7 @@ for g in groups:
 ax.axhline(0, color="black", linewidth=1)
 ax.axvline(0,0,1,color="r", label="announcement, August 4th")
 ax.axvline(2,0,1,color="grey",label="first purchase operation, August 8th")
+ax.set_xticks(range(-10,11))
 ax.set_xlabel("Business days from the announcement (tau)", fontsize=15)
 ax.set_ylabel("Cumulative yield change since August 3rd, basis points", fontsize=15)
 ax.set_title("Figure 3: the path of yields around the announcement", fontsize=16)

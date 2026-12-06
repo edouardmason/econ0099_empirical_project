@@ -1,3 +1,7 @@
-window,gap_bp,average_other_days_bp,sd_other_days_bp,z,other_days_as_negative,other_days_counted
-one day(August 4th),-9.564208823529409,0.361349061202067,2.901671318751323,-3.420634797811195,0,116
-two days (August 4th and 5th),-10.686305882352942,0.6746503289489708,4.471768258733944,-2.5405959240200993,1,115
+"Gap, eligible less ineligible",One day (August 4th),Two days (August 4th and 5th)
+Gap on the announcement (bp),-9.564208823529409,-10.686305882352942
+Average gap on other days (bp),0.36134906120206706,0.674650328948971
+SD of the gap on other days (bp),2.901671318751323,4.471768258733943
+Standardised value z,-3.420634797811195,-2.5405959240200997
+Other days at least as negative,0.0,1.0
+Other days counted,116.0,115.0
