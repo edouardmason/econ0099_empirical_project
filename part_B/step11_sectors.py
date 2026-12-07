@@ -207,7 +207,7 @@ if __name__=="__main__":
     x_grid = np.linspace(x.min(), x.max(), 100)
 
     ax.plot(x_grid, np.poly1d(fit0)(x_grid), "--", label=f"Fit h=0 (slope: {fit0[0]:.3f})")
-    ax.plot(x_grid, np.poly1d(fit5)(x_grid), "--", label="Fit h=5 (slope: +{fit0[0]:.3f})")
+    ax.plot(x_grid, np.poly1d(fit5)(x_grid), "--", label=f"Fit h=5 (slope: {fit5[0]:+.3f})")
 
     ax.set_xlabel("£ million per basis point")
     ax.set_ylabel("basis points")
